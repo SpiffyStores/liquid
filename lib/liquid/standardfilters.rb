@@ -3,18 +3,24 @@
 require 'cgi'
 require 'base64'
 require 'bigdecimal'
-
 module Liquid
   module StandardFilters
-    MIN_I32 = -(1 << 31)
     MAX_I32 = (1 << 31) - 1
-    I32_RANGE = MIN_I32..MAX_I32
-    private_constant :MIN_I32, :MAX_I32, :I32_RANGE
+    private_constant :MAX_I32
 
-    MIN_I64 = -(1 << 63)
-    MAX_I64 = (1 << 63) - 1
-    I64_RANGE = MIN_I64..MAX_I64
-    private_constant :MIN_I64, :MAX_I64, :I64_RANGE
+    supports_64bit_indices = begin
+      [][1 << 33, 1 << 33]
+      true
+    rescue RangeError
+      false
+    end
+
+    INDEX_RANGE = if supports_64bit_indices
+      (-(1 << 63))..((1 << 63) - 1)
+    else
+      (-(1 << 31))..((1 << 31) - 1)
+    end
+    private_constant :INDEX_RANGE
 
     HTML_ESCAPE = {
       '&' => '&amp;',
@@ -217,13 +223,11 @@ module Liquid
           Utils.to_s(input).slice(offset, length) || ''
         end
       rescue RangeError
-        max_range = Gem.win_platform? ? I32_RANGE : I64_RANGE
-
-        if max_range.cover?(length) && max_range.cover?(offset)
+        if INDEX_RANGE.cover?(length) && INDEX_RANGE.cover?(offset)
           raise # unexpected error
         end
-        offset = offset.clamp(max_range)
-        length = length.clamp(max_range)
+        offset = offset.clamp(INDEX_RANGE)
+        length = length.clamp(INDEX_RANGE)
         retry
       end
     end
@@ -296,6 +300,19 @@ module Liquid
       pattern = Utils.to_s(pattern)
       input = Utils.to_s(input)
       input.split(pattern)
+    end
+
+    # @liquid_public_docs
+    # @liquid_type filter
+    # @liquid_category string
+    # @liquid_summary
+    #   Removes leading and trailing whitespace and collapses consecutive whitespace to a single space.
+    # @liquid_syntax string | squish
+    # @liquid_return [string]
+    def squish(input)
+      return if input.nil?
+
+      Utils.to_s(input).strip.gsub(/\s+/, ' ')
     end
 
     # @liquid_public_docs
@@ -391,11 +408,11 @@ module Liquid
         end
       elsif ary.all? { |el| el.respond_to?(:[]) }
         begin
-          ary.sort do |a, b| 
-            s = nil_safe_compare(a[property], b[property]) 
+          ary.sort do |a, b|
+            s = nil_safe_compare(a[property], b[property])
 
-            # This should provide a stable sort by comparing the full objects if the properties are equal
-            if (s == 0) && (a.is_a?(Hash) && b.is_a?(Hash))
+            # Stable sort: compare the full objects when the properties tie.
+            if (s == 0) && a.is_a?(Hash) && b.is_a?(Hash)
               nil_safe_compare("#{a[property]}#{a.sort.to_h.values.join}", "#{b[property]}#{b.sort.to_h.values.join}")
             else
               s
@@ -430,10 +447,10 @@ module Liquid
       elsif ary.all? { |el| el.respond_to?(:[]) }
         begin
           ary.sort do |a, b|
-            s = nil_safe_casecmp(a[property], b[property]) 
+            s = nil_safe_casecmp(a[property], b[property])
 
-            # This should provide a stable sort by comparing the full objects if the properties are equal
-            if (s == 0) && (a.is_a?(Hash) && b.is_a?(Hash))
+            # Stable sort: compare the full objects when the properties tie.
+            if (s == 0) && a.is_a?(Hash) && b.is_a?(Hash)
               nil_safe_casecmp("#{a[property]}#{a.sort.to_h.values.join}", "#{b[property]}#{b.sort.to_h.values.join}")
             else
               s
@@ -791,6 +808,8 @@ module Liquid
     # @liquid_syntax array | first
     # @liquid_return [untyped]
     def first(array)
+      # ActiveSupport returns "" for empty strings, not nil
+      return array[0] || "" if array.is_a?(String)
       array.first if array.respond_to?(:first)
     end
 
@@ -802,6 +821,8 @@ module Liquid
     # @liquid_syntax array | last
     # @liquid_return [untyped]
     def last(array)
+      # ActiveSupport returns "" for empty strings, not nil
+      return array[-1] || "" if array.is_a?(String)
       array.last if array.respond_to?(:last)
     end
 

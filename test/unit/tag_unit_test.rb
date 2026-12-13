@@ -33,6 +33,9 @@ class TagUnitTest < Minitest::Test
   private
 
   def new_tokenizer
-    Tokenizer.new(source: "")
+    Tokenizer.new(
+      source: "",
+      string_scanner: StringScanner.new(""),
+    )
   end
 end
