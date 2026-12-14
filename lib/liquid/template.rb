@@ -208,6 +208,36 @@ module Liquid
       render(context, output: output)
     end
 
+    # Parsed templates are cached in a marshalling cache (e.g. Rails.cache backed
+    # by a file or memcached store), so the in-memory graph must be serializable.
+    # The environment holds an anonymous strainer class and an exception-renderer
+    # Proc, neither of which can be marshalled, so it is dropped here and restored
+    # from the global default environment on load. Everything else (the parsed
+    # AST) round-trips unchanged, which is what makes caching a parsed template
+    # worthwhile.
+    def marshal_dump
+      {
+        root: @root,
+        rethrow_errors: @rethrow_errors,
+        resource_limits: @resource_limits,
+        options: @options&.reject { |key, _| key == :environment },
+        profiling: @profiling,
+        line_numbers: @line_numbers,
+        warnings: @warnings,
+      }
+    end
+
+    def marshal_load(data)
+      @environment     = Environment.default
+      @root            = data[:root]
+      @rethrow_errors  = data[:rethrow_errors]
+      @resource_limits = data[:resource_limits]
+      @options         = data[:options]
+      @profiling       = data[:profiling]
+      @line_numbers    = data[:line_numbers]
+      @warnings        = data[:warnings]
+    end
+
     private
 
     def configure_options(options)

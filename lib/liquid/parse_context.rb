@@ -28,6 +28,41 @@ module Liquid
       self.partial = false
     end
 
+    # See Template#marshal_dump. The environment (anonymous strainer class,
+    # exception-renderer Proc) and the reusable StringScanner are only used
+    # while parsing and cannot be marshalled, so they are dropped here and
+    # rebuilt on load. The :environment entry that parse options carry is
+    # stripped for the same reason.
+    def marshal_dump
+      {
+        template_options: @template_options&.reject { |key, _| key == :environment },
+        locale: @locale,
+        warnings: @warnings,
+        depth: @depth,
+        partial: @partial,
+        error_mode: @error_mode,
+        options: @options&.reject { |key, _| key == :environment },
+        line_number: @line_number,
+        trim_whitespace: @trim_whitespace,
+        expression_cache: @expression_cache,
+      }
+    end
+
+    def marshal_load(data)
+      @environment      = Environment.default
+      @string_scanner   = StringScanner.new("")
+      @template_options = data[:template_options]
+      @locale           = data[:locale]
+      @warnings         = data[:warnings]
+      @depth            = data[:depth]
+      @partial          = data[:partial]
+      @error_mode       = data[:error_mode]
+      @options          = data[:options]
+      @line_number      = data[:line_number]
+      @trim_whitespace  = data[:trim_whitespace]
+      @expression_cache = data[:expression_cache] || {}
+    end
+
     def [](option_key)
       @options[option_key]
     end
