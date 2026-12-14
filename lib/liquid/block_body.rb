@@ -218,7 +218,12 @@ module Liquid
     def render_to_output_buffer(context, output)
       freeze unless frozen?
 
-      context.resource_limits.increment_render_score(@nodelist.length)
+      resource_limits = context.resource_limits
+      resource_limits.increment_render_score(@nodelist.length)
+
+      # Only track the write score when a render-length or capture limit is
+      # active; increment_write_score is a no-op otherwise.
+      check_write = resource_limits.render_length_limit || resource_limits.last_capture_length
 
       idx = 0
       while (node = @nodelist[idx])
@@ -233,7 +238,7 @@ module Liquid
         end
         idx += 1
 
-        context.resource_limits.increment_write_score(output)
+        resource_limits.increment_write_score(output) if check_write
       end
 
       output

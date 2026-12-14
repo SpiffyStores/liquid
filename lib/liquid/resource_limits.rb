@@ -10,7 +10,8 @@ module Liquid
     attr_reader :render_score,
       :assign_score,
       :cumulative_render_score,
-      :cumulative_assign_score
+      :cumulative_assign_score,
+      :last_capture_length
 
     def initialize(limits)
       @render_length_limit           = limits[:render_length_limit]

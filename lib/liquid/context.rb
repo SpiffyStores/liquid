@@ -106,6 +106,14 @@ module Liquid
       strainer.invoke(method, *args).to_liquid
     end
 
+    def invoke_single(method, input)
+      strainer.invoke_single(method, input).to_liquid
+    end
+
+    def invoke_two(method, input, arg1)
+      strainer.invoke_two(method, input, arg1).to_liquid
+    end
+
     # Push new local scope on the stack. use <tt>Context#stack</tt> instead
     def push(new_scope = {})
       @scopes.unshift(new_scope)
@@ -217,6 +225,15 @@ module Liquid
       # `self` resolves to a SelfDrop (enabling `self['var']` lookups),
       # but only after the normal environment lookup doesn't find a value.
       return @self_drop ||= SelfDrop.new(self) if fallback_to_self_drop && variable.nil?
+
+      # Fast path: primitives need neither a context assignment nor a
+      # to_liquid conversion (both are no-ops for these types).
+      case variable
+      when String, Integer, Float, NilClass, TrueClass, FalseClass
+        return variable
+      when Array, Hash, Time
+        return variable
+      end
 
       # update variable's context before invoking #to_liquid
       variable.context = self if variable.respond_to?(:context=)

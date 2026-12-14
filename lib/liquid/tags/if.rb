@@ -51,14 +51,16 @@ module Liquid
     end
 
     def render_to_output_buffer(context, output)
-      @blocks.each do |block|
-        result = Liquid::Utils.to_liquid_value(
-          block.evaluate(context),
-        )
+      idx = 0
+      blocks = @blocks
+      while idx < blocks.length
+        result = blocks[idx].evaluate(context)
+        result = result.to_liquid_value if result.respond_to?(:to_liquid_value)
 
         if result
-          return block.attachment.render_to_output_buffer(context, output)
+          return blocks[idx].attachment.render_to_output_buffer(context, output)
         end
+        idx += 1
       end
 
       output
