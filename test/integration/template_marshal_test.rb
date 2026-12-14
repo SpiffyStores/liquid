@@ -33,4 +33,19 @@ class TemplateMarshalTest < Minitest::Test
 
     assert_equal('2', template.render)
   end
+
+  # Partials are parsed with a ParseContext (not a Hash) as their options, which
+  # used to break Template#marshal_dump. Also verify the template name survives
+  # so include/render error messages keep their context.
+  def test_marshals_a_partial_parsed_with_a_parse_context
+    parse_context = ParseContext.new
+    parse_context.partial = true
+    template = Template.parse('{{ name | upcase }}', parse_context)
+    template.name = 'snippet'
+
+    restored = Marshal.load(Marshal.dump(template))
+
+    assert_equal('BOB', restored.render('name' => 'bob'))
+    assert_equal('snippet', restored.name)
+  end
 end

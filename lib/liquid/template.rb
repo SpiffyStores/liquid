@@ -218,9 +218,13 @@ module Liquid
     def marshal_dump
       {
         root: @root,
+        name: @name,
         rethrow_errors: @rethrow_errors,
         resource_limits: @resource_limits,
-        options: @options&.reject { |key, _| key == :environment },
+        # When a partial is parsed (PartialCache/SectionCache) the options are a
+        # Liquid::ParseContext rather than a Hash; ParseContext is itself
+        # Marshal-safe, so pass it through instead of calling #reject on it.
+        options: @options.is_a?(Liquid::ParseContext) ? @options : @options&.reject { |key, _| key == :environment },
         profiling: @profiling,
         line_numbers: @line_numbers,
         warnings: @warnings,
@@ -230,6 +234,7 @@ module Liquid
     def marshal_load(data)
       @environment     = Environment.default
       @root            = data[:root]
+      @name            = data[:name]
       @rethrow_errors  = data[:rethrow_errors]
       @resource_limits = data[:resource_limits]
       @options         = data[:options]
